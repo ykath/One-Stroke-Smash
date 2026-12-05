@@ -18,11 +18,17 @@
 4. 保护罩：用长杠杆从侧面掀翻屋顶
 5. 高塔拆迁：破坏三层高塔，清掉上下两颗红球
 
-## 开发
+## 试玩
+
+本地：
 
 ```bash
 npm install
 npm run dev
 ```
+
+浏览器打开 http://127.0.0.1:5173 。
+
+在线：仓库开启 GitHub Pages 后，用浏览器打开 https://ykath.github.io/One-Stroke-Smash/ 。私有仓库只有登录了你的 GitHub 账号才能访问；想把链接发给别人，把仓库改成 Public。
 
 画面、粒子和音效都由代码生成，不依赖外部图片或音频。
