@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#F7F1E8" />
+  <rect x="34" y="34" width="444" height="444" rx="88" fill="none" stroke="#D5C8B7" stroke-width="10" />
+  <!-- Sumi stroke swoop -->
+  <path d="M116 174 C178 130, 310 130, 396 178 C350 226, 200 222, 130 250" fill="none" stroke="#212D33" stroke-width="40" stroke-linecap="round" stroke-linejoin="round" />
+  <!-- Cinnabar target orb -->
+  <circle cx="326" cy="346" r="66" fill="#C84238" />
+  <circle cx="326" cy="346" r="46" fill="none" stroke="#F6D698" stroke-width="5" opacity="0.65" />
+  <circle cx="304" cy="324" r="15" fill="#FFFFFF" opacity="0.55" />
+  <!-- Wooden block -->
+  <rect x="122" y="316" width="110" height="82" rx="14" fill="#C8A786" stroke="#9D7B5A" stroke-width="8" />
+</svg>
