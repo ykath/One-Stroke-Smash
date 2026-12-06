@@ -80,3 +80,10 @@ export function compactMass(cx: number, cy: number, rx = 24, ry = 18): Vec[] {
     4,
   );
 }
+
+export function compactCircle(cx: number, cy: number, radius = 26, steps = 28): Vec[] {
+  return Array.from({ length: steps + 1 }, (_, i) => {
+    const a = (i / steps) * Math.PI * 2;
+    return { x: cx + Math.cos(a) * radius, y: cy + Math.sin(a) * radius };
+  });
+}

@@ -1,5 +1,11 @@
 import Matter from 'matter-js';
 import {
+  fitStrokeShape,
+  polygonArea,
+  resampleArcLength,
+  type FittedShape,
+} from './shapeFit';
+import {
   DRAW,
   FIXED_DT,
   INK_DENSITY,
@@ -141,28 +147,7 @@ export function computeStrokeCoG(points: Vec[]): Vec | null {
 }
 
 export function resamplePath(points: Vec[], spacing: number): Vec[] {
-  if (points.length === 0) return [];
-  const out: Vec[] = [{ ...points[0] }];
-  let prev = points[0];
-  for (let i = 1; i < points.length; i += 1) {
-    let cursor = prev;
-    let dx = points[i].x - cursor.x;
-    let dy = points[i].y - cursor.y;
-    let dist = Math.hypot(dx, dy);
-    while (dist > spacing) {
-      const t = spacing / dist;
-      cursor = { x: cursor.x + dx * t, y: cursor.y + dy * t };
-      out.push(cursor);
-      dx = points[i].x - cursor.x;
-      dy = points[i].y - cursor.y;
-      dist = Math.hypot(dx, dy);
-    }
-    prev = points[i];
-  }
-  const last = points[points.length - 1];
-  const end = out[out.length - 1];
-  if (Math.hypot(last.x - end.x, last.y - end.y) > 1) out.push({ ...last });
-  return out;
+  return resampleArcLength(points, spacing);
 }
 
 function pointToSegmentDist(p: Vec, a: Vec, b: Vec): { dist: number; closest: Vec } {
@@ -911,6 +896,174 @@ export class PhysicsSim {
     }
   }
 
+  lastFittedShape: FittedShape | null = null;
+
+  private solidDensityFor(area: number): number {
+    return INK_DENSITY * Math.min(1.15, Math.max(0.45, 2600 / Math.max(900, area)));
+  }
+
+  private buildBodyFromFitted(fitted: FittedShape): Matter.Body | null {
+    const group = this.allocGroup();
+
+    if (fitted.kind === 'circle') {
+      const area = Math.PI * fitted.radius * fitted.radius;
+      const body = Matter.Bodies.circle(fitted.cx, fitted.cy, fitted.radius, {
+        density: this.solidDensityFor(area),
+        friction: 0.42,
+        frictionStatic: 0.5,
+        restitution: 0.14,
+        label: 'ink',
+        collisionFilter: { group },
+      });
+      tag(body, {
+        id: 'ink_circle',
+        kind: 'ink',
+        shape: 'circle',
+        w: fitted.radius * 2,
+        h: fitted.radius * 2,
+        hp: Infinity,
+        maxHp: Infinity,
+        damaged: false,
+      });
+      return body;
+    }
+
+    if (fitted.kind === 'rect') {
+      const area = fitted.w * fitted.h;
+      const body = Matter.Bodies.rectangle(fitted.cx, fitted.cy, fitted.w, fitted.h, {
+        angle: fitted.angle,
+        density: this.solidDensityFor(area),
+        friction: 0.68,
+        frictionStatic: 0.82,
+        restitution: 0.06,
+        label: 'ink',
+        collisionFilter: { group },
+      });
+      tag(body, {
+        id: 'ink_rect',
+        kind: 'ink',
+        shape: 'rect',
+        w: fitted.w,
+        h: fitted.h,
+        hp: Infinity,
+        maxHp: Infinity,
+        damaged: false,
+      });
+      return body;
+    }
+
+    if (fitted.kind === 'line') {
+      const len = fitted.length + STROKE * 0.45;
+      const body = Matter.Bodies.rectangle(fitted.cx, fitted.cy, len, STROKE, {
+        angle: fitted.angle,
+        density: INK_DENSITY,
+        friction: 0.72,
+        frictionStatic: 0.85,
+        restitution: 0.05,
+        label: 'ink',
+        collisionFilter: { group },
+      });
+      tag(body, {
+        id: 'ink_line',
+        kind: 'ink',
+        shape: 'rect',
+        w: len,
+        h: STROKE,
+        hp: Infinity,
+        maxHp: Infinity,
+        damaged: false,
+      });
+      return body;
+    }
+
+    if (fitted.kind === 'triangle' || fitted.kind === 'polygon') {
+      const area = polygonArea(fitted.vertices);
+      const body = Matter.Bodies.fromVertices(
+        fitted.cx,
+        fitted.cy,
+        [fitted.vertices.map((v) => ({ x: v.x, y: v.y }))],
+        {
+          density: this.solidDensityFor(area),
+          friction: 0.66,
+          frictionStatic: 0.8,
+          restitution: 0.06,
+          label: 'ink',
+          collisionFilter: { group },
+        },
+      );
+      if (body) {
+        const meta: BodyMeta = {
+          id: `ink_${fitted.kind}`,
+          kind: 'ink',
+          shape: 'polygon',
+          w: body.bounds.max.x - body.bounds.min.x,
+          h: body.bounds.max.y - body.bounds.min.y,
+          sides: fitted.vertices.length,
+          hp: Infinity,
+          maxHp: Infinity,
+          damaged: false,
+        };
+        tag(body, meta);
+        body.parts.forEach((p, idx) => {
+          if (idx > 0) tag(p, meta);
+        });
+        return body;
+      }
+    }
+
+    // Open curved / hooked / bridge stroke (or fallback)
+    const pts = fitted.kind === 'stroke' ? fitted.points : [];
+    const sampled = pts.length >= 2 ? pts : [];
+    if (sampled.length < 2) return null;
+
+    const parts: Matter.Body[] = [];
+    for (let i = 1; i < sampled.length; i += 1) {
+      const a = sampled[i - 1];
+      const b = sampled[i];
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const segLen = Math.hypot(dx, dy);
+      if (segLen < 3.5) continue;
+      const seg = Matter.Bodies.rectangle(
+        (a.x + b.x) / 2,
+        (a.y + b.y) / 2,
+        segLen + STROKE * 0.48,
+        STROKE,
+        {
+          angle: Math.atan2(dy, dx),
+          density: INK_DENSITY,
+          friction: 0.72,
+          frictionStatic: 0.85,
+          restitution: 0.05,
+          label: 'ink',
+          collisionFilter: { group },
+        },
+      );
+      tag(seg, {
+        id: `ink_${i}`,
+        kind: 'ink',
+        shape: 'rect',
+        w: segLen + STROKE * 0.48,
+        h: STROKE,
+        hp: Infinity,
+        maxHp: Infinity,
+        damaged: false,
+      });
+      parts.push(seg);
+    }
+
+    if (parts.length === 0) return null;
+    if (parts.length === 1) return parts[0];
+    return Matter.Body.create({
+      parts,
+      friction: 0.72,
+      frictionStatic: 0.85,
+      restitution: 0.05,
+      label: 'ink',
+      collisionFilter: { group },
+    });
+  }
+
   dropStroke(points: Vec[]): Matter.Body | null {
     if (this.thrown || this.phase !== 'play') return null;
     const clamped = points.map(clampDraw);
@@ -935,59 +1088,13 @@ export class PhysicsSim {
       }
     }
 
-    const sampled = resamplePath(trimmed, 14);
-    if (sampled.length < 2) return null;
+    const fitted = fitStrokeShape(trimmed);
+    if (!fitted) return null;
 
-    const group = this.allocGroup();
-    const parts: Matter.Body[] = [];
-    for (let i = 1; i < sampled.length; i += 1) {
-      const a = sampled[i - 1];
-      const b = sampled[i];
-      const dx = b.x - a.x;
-      const dy = b.y - a.y;
-      const segLen = Math.hypot(dx, dy);
-      if (segLen < 3.5) continue;
-      const rect = Matter.Bodies.rectangle(
-        (a.x + b.x) / 2,
-        (a.y + b.y) / 2,
-        segLen + STROKE * 0.48,
-        STROKE,
-        {
-          angle: Math.atan2(dy, dx),
-          density: INK_DENSITY,
-          friction: 0.72,
-          frictionStatic: 0.85,
-          restitution: 0.05,
-          label: 'ink',
-          collisionFilter: { group },
-        },
-      );
-      tag(rect, {
-        id: `ink_${i}`,
-        kind: 'ink',
-        shape: 'rect',
-        w: segLen + STROKE * 0.48,
-        h: STROKE,
-        hp: Infinity,
-        maxHp: Infinity,
-        damaged: false,
-      });
-      parts.push(rect);
-    }
+    const body = this.buildBodyFromFitted(fitted);
+    if (!body) return null;
 
-    if (parts.length === 0) return null;
-    const body =
-      parts.length === 1
-        ? parts[0]
-        : Matter.Body.create({
-            parts,
-            friction: 0.72,
-            frictionStatic: 0.85,
-            restitution: 0.05,
-            label: 'ink',
-            collisionFilter: { group },
-          });
-
+    this.lastFittedShape = fitted;
     this.inkLeft = Math.max(0, remaining);
     this.inkRatio = this.inkLeft / this.level.ink;
     this.thrown = true;

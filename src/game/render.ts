@@ -1,5 +1,6 @@
 import Matter from 'matter-js';
 import { computeStrokeCoG, metaOf, type BodyMeta, type PhysicsSim } from './physics';
+import { fitStrokeShape } from './shapeFit';
 import {
   DRAW,
   PALETTE,
@@ -191,6 +192,30 @@ function paintPart(ctx: CanvasRenderingContext2D, part: Matter.Body, time: numbe
       ctx.strokeStyle = 'rgba(197, 154, 75, 0.55)';
       ctx.lineWidth = 1.5;
       ctx.stroke();
+    } else if (meta.kind === 'ink') {
+      // Solid fitted sumi-ink orb with spin-visible highlight
+      const grad = ctx.createRadialGradient(-r * 0.32, -r * 0.36, r * 0.14, 0, 0, r);
+      grad.addColorStop(0, '#495D68');
+      grad.addColorStop(0.55, PALETTE.ink);
+      grad.addColorStop(1, '#12181B');
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fillStyle = grad;
+      ctx.fill();
+      ctx.strokeStyle = PALETTE.inkEdge;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Subtle inner gold-ash ring + rotation marker dot so rolling feels alive
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.68, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(218, 228, 232, 0.16)';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(-r * 0.28, -r * 0.28, Math.max(2.5, r * 0.16), 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(235, 244, 248, 0.35)';
+      ctx.fill();
     } else {
       ctx.beginPath();
       ctx.arc(0, 0, r, 0, Math.PI * 2);
@@ -204,7 +229,7 @@ function paintPart(ctx: CanvasRenderingContext2D, part: Matter.Body, time: numbe
     return;
   }
 
-  // Polygon shapes (wedges / triangles)
+  // Polygon shapes (fitted ink triangles / polygons & stage wedges)
   if (meta.shape === 'polygon') {
     const verts = part.vertices;
     ctx.restore();
@@ -215,7 +240,7 @@ function paintPart(ctx: CanvasRenderingContext2D, part: Matter.Body, time: numbe
       else ctx.lineTo(v.x + 2.5, v.y + 4);
     });
     ctx.closePath();
-    ctx.fillStyle = 'rgba(60, 45, 32, 0.1)';
+    ctx.fillStyle = meta.kind === 'ink' ? 'rgba(20, 28, 34, 0.16)' : 'rgba(60, 45, 32, 0.1)';
     ctx.fill();
 
     ctx.beginPath();
@@ -224,12 +249,37 @@ function paintPart(ctx: CanvasRenderingContext2D, part: Matter.Body, time: numbe
       else ctx.lineTo(v.x, v.y);
     });
     ctx.closePath();
-    ctx.fillStyle = meta.kind === 'ice' ? PALETTE.ice : meta.kind === 'stone' ? PALETTE.stone : PALETTE.wood;
-    ctx.fill();
-    ctx.strokeStyle =
-      meta.kind === 'ice' ? PALETTE.iceEdge : meta.kind === 'stone' ? PALETTE.stoneDark : PALETTE.woodDark;
-    ctx.lineWidth = 1.4;
-    ctx.stroke();
+    if (meta.kind === 'ink') {
+      const grad = ctx.createLinearGradient(
+        part.bounds.min.x,
+        part.bounds.min.y,
+        part.bounds.max.x,
+        part.bounds.max.y,
+      );
+      grad.addColorStop(0, '#364852');
+      grad.addColorStop(0.55, PALETTE.ink);
+      grad.addColorStop(1, '#161F24');
+      ctx.fillStyle = grad;
+      ctx.fill();
+      ctx.strokeStyle = PALETTE.inkEdge;
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      // Subtle inner ink sheen
+      ctx.save();
+      ctx.clip();
+      ctx.strokeStyle = 'rgba(210, 228, 236, 0.22)';
+      ctx.lineWidth = 2.6;
+      ctx.stroke();
+      ctx.restore();
+    } else {
+      ctx.fillStyle = meta.kind === 'ice' ? PALETTE.ice : meta.kind === 'stone' ? PALETTE.stone : PALETTE.wood;
+      ctx.fill();
+      ctx.strokeStyle =
+        meta.kind === 'ice' ? PALETTE.iceEdge : meta.kind === 'stone' ? PALETTE.stoneDark : PALETTE.woodDark;
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+    }
     ctx.restore();
     return;
   }
@@ -421,11 +471,23 @@ function paintPart(ctx: CanvasRenderingContext2D, part: Matter.Body, time: numbe
     ctx.lineWidth = 1.2;
     ctx.stroke();
   } else if (meta.kind === 'ink') {
-    ctx.fillStyle = PALETTE.ink;
+    const g = ctx.createLinearGradient(-w / 2, -h / 2, w / 2, h / 2);
+    g.addColorStop(0, '#33444D');
+    g.addColorStop(0.55, PALETTE.ink);
+    g.addColorStop(1, '#161F24');
+    ctx.fillStyle = g;
     ctx.fill();
-    ctx.lineWidth = 1;
+    ctx.lineWidth = 1.1;
     ctx.strokeStyle = PALETTE.inkEdge;
     ctx.stroke();
+    if (w > 22 && h > 16) {
+      ctx.beginPath();
+      ctx.moveTo(-w / 2 + 5, -h / 2 + 2.5);
+      ctx.lineTo(w / 2 - 5, -h / 2 + 2.5);
+      ctx.strokeStyle = 'rgba(205, 224, 232, 0.22)';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+    }
   }
 
   ctx.restore();
@@ -441,6 +503,44 @@ function paintLiveStroke(ctx: CanvasRenderingContext2D, points: Vec[]) {
   ctx.save();
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
+
+  // Real-time fitted shape blueprint preview while drawing
+  const fitted = points.length >= 3 ? fitStrokeShape(points) : null;
+  if (fitted && fitted.kind !== 'stroke') {
+    ctx.save();
+    ctx.fillStyle = 'rgba(33, 45, 51, 0.14)';
+    ctx.strokeStyle = 'rgba(94, 139, 126, 0.85)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 4]);
+    if (fitted.kind === 'circle') {
+      ctx.beginPath();
+      ctx.arc(fitted.cx, fitted.cy, fitted.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    } else if (fitted.kind === 'rect') {
+      ctx.translate(fitted.cx, fitted.cy);
+      ctx.rotate(fitted.angle);
+      roundRect(ctx, -fitted.w / 2, -fitted.h / 2, fitted.w, fitted.h, 6);
+      ctx.fill();
+      ctx.stroke();
+    } else if (fitted.kind === 'triangle' || fitted.kind === 'polygon') {
+      ctx.beginPath();
+      fitted.vertices.forEach((v, idx) => {
+        if (idx === 0) ctx.moveTo(v.x, v.y);
+        else ctx.lineTo(v.x, v.y);
+      });
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (fitted.kind === 'line') {
+      ctx.translate(fitted.cx, fitted.cy);
+      ctx.rotate(fitted.angle);
+      roundRect(ctx, -fitted.length / 2, -STROKE / 2, fitted.length, STROKE, STROKE / 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
 
   // Soft ink shadow
   ctx.strokeStyle = 'rgba(24, 34, 40, 0.16)';
@@ -475,7 +575,10 @@ function paintLiveStroke(ctx: CanvasRenderingContext2D, points: Vec[]) {
   ctx.stroke();
 
   // Center of Gravity reticle
-  const cog = computeStrokeCoG(points);
+  const cog =
+    fitted && (fitted.kind === 'circle' || fitted.kind === 'rect' || fitted.kind === 'triangle' || fitted.kind === 'polygon')
+      ? { x: fitted.cx, y: fitted.cy }
+      : computeStrokeCoG(points);
   if (cog && points.length > 3) {
     ctx.beginPath();
     ctx.arc(cog.x, cog.y, 5.5, 0, Math.PI * 2);
@@ -490,6 +593,25 @@ function paintLiveStroke(ctx: CanvasRenderingContext2D, points: Vec[]) {
     ctx.strokeStyle = 'rgba(232, 196, 120, 0.72)';
     ctx.lineWidth = 1.2;
     ctx.stroke();
+  }
+
+  // Subtle recognized shape pill inside bottom-right of draw zone
+  if (fitted) {
+    const text = `拟形 · ${fitted.label}`;
+    ctx.font = '600 12px "Avenir Next", "PingFang SC", sans-serif';
+    const tw = ctx.measureText(text).width + 20;
+    const px = DRAW.x + DRAW.w - tw - 10;
+    const py = DRAW.y + DRAW.h - 32;
+    roundRect(ctx, px, py, tw, 24, 12);
+    ctx.fillStyle = 'rgba(247, 241, 232, 0.92)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(94, 139, 126, 0.45)';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    ctx.fillStyle = '#2B4C43';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, px + tw / 2, py + 12.5);
   }
 
   ctx.restore();

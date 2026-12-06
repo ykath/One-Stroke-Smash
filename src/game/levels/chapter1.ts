@@ -1,5 +1,5 @@
 import type { LevelDef } from '../types';
-import { ball, compactMass, platform, polyline, rect, stack } from './helpers';
+import { ball, compactCircle, compactMass, platform, rect, stack } from './helpers';
 
 export const CHAPTER_1: LevelDef[] = [
   // Level 1: 落墨破门 — 双柱门框 + 顶部红球，经典入门
@@ -95,32 +95,25 @@ export const CHAPTER_1: LevelDef[] = [
     chapter: 1,
     name: '三层危楼',
     subtitle: '重心拆解',
-    hint: '画一根倾斜重锤猛砸塔顶，打碎木梁让上下两颗红球一起坠落',
-    focusPoint: { x: 270, y: 175 },
-    solutionStroke: polyline(
-      [
-        { x: 242, y: 145 },
-        { x: 298, y: 145 },
-        { x: 270, y: 235 },
-      ],
-      6,
-    ),
+    hint: '在塔顶偏右高处画一个实心圆球或重块，砸偏重心让三层木塔倾覆清掉两球',
+    focusPoint: { x: 298, y: 120 },
+    solutionStroke: compactCircle(298, 120, 28),
     ink: 500,
     starThresholds: { three: 0.54, two: 0.26 },
     blocks: [
-      platform('footL', 200, 846, 56, 16),
-      platform('footR', 340, 846, 56, 16),
-      rect('baseL', 'wood', 206, 804, 24, 68),
-      rect('baseR', 'wood', 334, 804, 24, 68),
-      rect('bridge1', 'wood', 270, 761, 174, 18),
-      ball('ballLow', 270, 736, 16),
-      rect('midL', 'wood', 216, 718, 22, 68),
-      rect('midR', 'wood', 324, 718, 22, 68),
-      rect('bridge2', 'wood', 270, 675, 154, 18),
-      rect('topL', 'wood', 228, 640, 20, 52),
-      rect('topR', 'wood', 312, 640, 20, 52),
-      rect('cap', 'wood', 270, 606, 128, 16),
-      ball('ballHigh', 270, 582, 16),
+      platform('footL', 206, 846, 46, 16),
+      platform('footR', 334, 846, 46, 16),
+      rect('baseL', 'wood', 210, 804, 22, 68),
+      rect('baseR', 'wood', 330, 804, 22, 68),
+      rect('bridge1', 'wood', 270, 761, 162, 16),
+      ball('ballLow', 270, 737, 16),
+      rect('midL', 'wood', 220, 719, 20, 66),
+      rect('midR', 'wood', 320, 719, 20, 66),
+      rect('bridge2', 'wood', 270, 677, 146, 16),
+      rect('topL', 'wood', 230, 643, 18, 52),
+      rect('topR', 'wood', 310, 643, 18, 52),
+      rect('cap', 'wood', 270, 609, 126, 16),
+      ball('ballHigh', 270, 585, 16),
     ],
   },
 ];

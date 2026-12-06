@@ -1,5 +1,5 @@
 import type { LevelDef } from '../types';
-import { ball, compactMass, platform, polyline, rect } from './helpers';
+import { ball, compactCircle, compactMass, platform, polyline, rect } from './helpers';
 
 export const CHAPTER_3: LevelDef[] = [
   // Level 11: 撞钟撼柱 — 黄铜钟摆，砸中左斜上方推动重锤荡向右侧木塔
@@ -8,22 +8,15 @@ export const CHAPTER_3: LevelDef[] = [
     chapter: 3,
     name: '撞钟撼柱',
     subtitle: '钟摆冲量',
-    hint: '画重墨落到钟摆左缘将其向右撞荡，借摆锤巨力撞翻右侧木塔',
-    focusPoint: { x: 186, y: 185 },
-    solutionStroke: polyline(
-      [
-        { x: 160, y: 155 },
-        { x: 208, y: 230 },
-        { x: 164, y: 230 },
-      ],
-      6,
-    ),
+    hint: '在钟摆左上方画一个实心圆球，高空砸中铜摆左肩将其荡向右侧木塔',
+    focusPoint: { x: 204, y: 120 },
+    solutionStroke: compactCircle(204, 120, 28),
     ink: 460,
     starThresholds: { three: 0.56, two: 0.28 },
     pendulums: [
       {
         id: 'bell',
-        anchorX: 224,
+        anchorX: 236,
         anchorY: 465,
         length: 215,
         bobRadius: 28,
@@ -32,13 +25,13 @@ export const CHAPTER_3: LevelDef[] = [
       },
     ],
     blocks: [
-      // Overhead stone shield covering the right tower so player uses the pendulum
       platform('roofShield', 392, 470, 236, 22),
-      platform('towerFloor', 380, 770, 154, 18),
-      rect('p1', 'wood', 322, 725, 20, 72),
-      rect('p2', 'wood', 428, 725, 20, 72),
-      rect('beam', 'wood', 375, 680, 134, 18),
-      ball('ball', 375, 653, 18),
+      platform('pierL', 322, 776, 28, 18),
+      platform('pierR', 428, 776, 28, 18),
+      rect('p1', 'wood', 322, 726, 18, 82),
+      rect('p2', 'wood', 428, 726, 18, 82),
+      rect('beam', 'wood', 375, 676, 134, 18),
+      ball('ball', 375, 649, 18),
     ],
   },
 
