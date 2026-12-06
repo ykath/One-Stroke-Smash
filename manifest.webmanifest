@@ -1,0 +1,24 @@
+{
+  "name": "一笔造物 · 物理拆迁队",
+  "short_name": "一笔造物",
+  "description": "东方文房物理益智游戏：一笔成形，松手化重，二十关匠心机关挑战。",
+  "start_url": ".",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#E6DDD1",
+  "theme_color": "#E6DDD1",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
